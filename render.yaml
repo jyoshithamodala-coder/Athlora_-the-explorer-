@@ -1,0 +1,63 @@
+services:
+  # MySQL 8.4 is private to the Render workspace. The persistent disk keeps data across deploys.
+  - type: pserv
+    name: athlora-mysql
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerfilePath: ./database/Dockerfile
+    dockerContext: .
+    disk:
+      name: athlora-mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+    envVars:
+      - key: MYSQL_DATABASE
+        value: athlora
+      - key: MYSQL_USER
+        value: athlora_app
+      - key: MYSQL_PASSWORD
+        generateValue: true
+      - key: MYSQL_ROOT_PASSWORD
+        generateValue: true
+
+  # Flask serves the website and JSON API from one origin; no separate frontend host is required.
+  - type: web
+    name: athlora-web
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: MYSQLHOST
+        fromService:
+          type: pserv
+          name: athlora-mysql
+          property: host
+      - key: MYSQLPORT
+        value: "3306"
+      - key: MYSQLUSER
+        value: athlora_app
+      - key: MYSQLPASSWORD
+        fromService:
+          type: pserv
+          name: athlora-mysql
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQLDATABASE
+        value: athlora
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PORT
+        value: "10000"
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: FRONTEND_URL
+        value: "*"
+      - key: DEMO_QR_PAYMENTS
+        value: "0"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: SENTRY_TRACES_SAMPLE_RATE
+        value: "0"
